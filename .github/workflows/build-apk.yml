@@ -36,10 +36,17 @@ jobs:
 
       - name: Assemble web assets into www/
         run: |
+          set -euo pipefail
           mkdir -p www/css www/js
-          cp index.html www/
-          cp css/app.css css/themes.css www/css/
-          cp js/app.js js/epub-zip.js js/notes-goals.js js/pdf-offline.js js/storage.js www/js/
+          cp index.html www/index.html
+          cp css/*.css www/css/
+          cp js/*.js www/js/
+          test -s www/index.html
+          test -s www/css/themes.css
+          test -s www/css/app.css
+          for asset in js/*.js; do
+            test -s "www/$asset"
+          done
 
       - name: Initialize Capacitor Android project
         run: |
