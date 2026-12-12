@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6d8764">
+<title>Kandil · Çevrimdışı EPUB &amp; PDF Çalışma Alanı</title>
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div class="app" id="appShell">
+  <!-- Sol Kenar Çubuğu -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-top">
+      <button class="nav-item active" data-nav="library">
+        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="nav-label">Kütüphane</span>
+        <span class="nav-badge" id="sideCount">0</span>
+      </button>
+      <button class="nav-item" data-nav="recent">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span class="nav-label">Son Okunanlar</span>
+      </button>
+      <button class="nav-item" data-nav="pdf">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        <span class="nav-label">PDF Açıcı</span>
+      </button>
+      <button class="nav-item" data-nav="notes">
+        <svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+        <span class="nav-label">Alıntılar &amp; Notlar</span>
+      </button>
+      <button class="nav-item" id="sideFlowBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 3v18M8 17l4 4 4-4M8 7l4-4 4 4"/></svg>
+        <span class="nav-label">Sonsuz Kaydırma</span>
+      </button>
+      <button class="nav-item" id="sideAddBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="nav-label">Kitap Ekle</span>
+      </button>
+      <button class="nav-item" id="sideThemeBtn">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <span class="nav-label">Tema Değiştir</span>
+      </button>
+    </div>
+
+    <div class="side-bottom">
+      <button class="collapse-btn" id="collapseBtn">
+        <span>&laquo; Daralt</span>
+      </button>
+      <div class="lantern-badge" title="Kandil Çevrimdışı Okuyucu">🕯️</div>
+    </div>
+  </aside>
+
+  <!-- Sağ Ana Bölge -->
+  <div class="main-col">
+    <header class="topbar">
+      <button class="rib" id="mobMenuBtn" aria-label="Menü">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="brand-box">
+        <div class="brand-icon">K</div>
+        <div>
+          <div class="brand-title">KANDİL</div>
+          <div class="brand-sub">EPUB &amp; PDF OKUYUCU · ÇEVRİMDIŞI</div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="search" id="searchInput" placeholder="Kitaplarda, yazarlarda veya notlarda ara...">
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-pill primary" id="openBtn">+ Kitap Ekle (EPUB / PDF)</button>
+        <button class="btn-pill" id="flowPillBtn">Okuma Modu: Sonsuz</button>
+        <button class="btn-pill" id="themePillBtn">Tema: Bahçe</button>
+        <div class="user-chip">
+          <div class="avatar">KO</div>
+          <div class="user-meta">
+            <b>Kandil Okuru</b>
+            <span>Yerel Arşiv</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <input type="file" id="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden>
+    <input type="file" id="importJsonFile" accept=".json,application/json" hidden>
+
+    <main class="content">
+      <!-- 4'lü İstatistik Kartı -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="stBooks">0</div>
+          <div class="stat-lbl">Kitaplıktaki Eser</div>
+          <div class="botanical-rule">❀ ── ✿ ── ❀</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stChapters">0</div>
+          <div class="stat-lbl">Toplam Bölüm / Sayfa</div>
+          <div class="botanical-rule">❀ ── ✿ ── ❀</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stAvg">%0</div>
+          <div class="stat-lbl">Okuma İlerlemesi</div>
+          <div class="botanical-rule">❀ ── ✿ ── ❀</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stNotesCount">0</div>
+          <div class="stat-lbl">Alıntı &amp; Not</div>
+          <div class="botanical-rule">❀ ── ✿ ── ❀</div>
+        </div>
+      </section>
+
+      <!-- Kitaplık / Devam Eden Eserler -->
+      <section class="panel-card" id="booksPanel">
+        <div class="panel-head">
+          <h3 id="shelfTitle">Devam Eden Kitaplar &amp; Kütüphane</h3>
+          <button class="panel-link" id="resetFilterBtn" hidden>Tümünü Göster &rarr;</button>
+        </div>
+        <div id="libGrid" class="books-grid"></div>
+        <div id="libEmpty" hidden style="text-align:center;padding:28px 12px;color:var(--muted);font-size:.92rem">
+          Henüz kitap eklenmedi. Üstteki <b>+ Kitap Ekle (EPUB / PDF)</b> düğmesiyle dosyalarını cihazından ekleyebilirsin.
+        </div>
+      </section>
+
+      <!-- Alıntılar & Notlar Paneli -->
+      <section class="panel-card" id="notesPanel" hidden>
+        <div class="panel-head">
+          <h3>Kaydedilen Alıntılar &amp; Okuma Notları</h3>
+          <div style="display:flex;gap:12px;align-items:center">
+            <button class="panel-link" id="exportMdBtn">Markdown (.md) İndir</button>
+            <button class="panel-link" id="backToLibBtn">&larr; Kütüphaneye Dön</button>
+          </div>
+        </div>
+        <div id="notesList" class="notes-list"></div>
+        <div id="notesEmpty" hidden style="text-align:center;padding:22px 12px;color:var(--muted);font-size:.9rem">
+          Henüz alıntı eklenmedi. Okuma ekranındayken üst çubuktaki kalem simgesiyle beğendiğin pasajları kaydedebilirsin.
+        </div>
+      </section>
+
+      <!-- Hızlı Ayarlar & Okuma Hedefleri -->
+      <section class="bottom-grid">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Hızlı Ayarlar &amp; Okuma Paneli</h3>
+            <div style="display:flex;gap:8px">
+              <button class="mini-btn" id="exportJsonBtn" title="Ayarları ve notları yedekle">Yedek Al</button>
+              <button class="mini-btn" id="importJsonBtn" title="JSON yedeğini yükle">Yükle</button>
+            </div>
+          </div>
+          <div class="quick-toggles" id="quickToggles"></div>
+          <div class="font-pill-bar">
+            <span>Yazı: <b id="qFontLabel">Georgia</b> · <b id="qSizeLabel">20px</b></span>
+            <div style="display:flex;gap:6px">
+              <button class="mini-btn" id="fontCycleBtn">Yazı Tipi</button>
+              <button class="mini-btn" id="sizeMinusBtn">A-</button>
+              <button class="mini-btn" id="sizePlusBtn">A+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h3>Okuma Hedefleri &amp; Haftalık Liste</h3>
+          </div>
+          <div class="goal-list" id="goalList"></div>
+          <div class="goal-add">
+            <input type="text" id="goalInput" placeholder="Yeni okuma hedefi ekle...">
+            <button class="btn-pill primary" id="goalAddBtn">Ekle</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footbar">
+      <span>✦ Her kitap sönmeyen bir kandildir · %100 Çevrimdışı</span>
+      <span id="clockText"></span>
+      <span>Kandil Offline · Modüler Sürüm</span>
+    </footer>
+  </div>
+</div>
+
+<!-- Okuyucu Ekranı -->
+<section id="reader">
+  <div id="prog"></div>
+  <div id="serit"></div>
+  <header class="rbar" id="rtop">
+    <button class="rib" id="homeBtn" aria-label="Kütüphaneye dön">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="r-ttl">
+      <b id="bookT"></b>
+      <i id="chapT"></i>
+    </div>
+    <button class="rib" id="quoteBtn" aria-label="Alıntı Ekle" title="Alıntı / Not Ekle">
+      <svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+    </button>
+    <button class="rib" id="tocBtn" aria-label="İçindekiler" title="İçindekiler">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <button class="rib" id="setBtn" aria-label="Ayarlar" title="Okuma Ayarları">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <article id="chap"></article>
+  <div id="sentinel" hidden>Sonraki bölüm yükleniyor…</div>
+  <section id="pdfView" hidden></section>
+
+  <footer class="rbar" id="rbot">
+    <button class="rib" id="prevB" aria-label="Önceki">
+      <svg viewBox="0 0 24 24"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg>
+    </button>
+    <span id="pct" style="font-size:.86rem;font-weight:700;color:var(--muted)">%0</span>
+    <button class="rib" id="nextB" aria-label="Sonraki">
+      <svg viewBox="0 0 24 24"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></svg>
+    </button>
+  </footer>
+</section>
+
+<div id="scrim"></div>
+<div class="sheet" id="sh-toc"><h2>İçindekiler</h2><div id="toc"></div></div>
+<div class="sheet" id="sh-set"><h2>Okuma Ayarları</h2><div id="setBody"></div></div>
+<div class="sheet" id="sh-quote">
+  <h2>Alıntı veya Not Kaydet</h2>
+  <div class="s-row">
+    <label>Seçili metin veya kendi notun:</label>
+    <textarea id="quoteTextarea" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);resize:vertical"></textarea>
+  </div>
+  <button class="btn-pill primary" id="saveQuoteBtn" style="width:100%;justify-content:center;padding:11px">Notu Kaydet</button>
+</div>
+<div id="toast" hidden></div>
+
+<!-- Modüler Çevrimdışı Script Sırası -->
+<script src="js/storage.js"></script>
+<script src="js/epub-zip.js"></script>
+<script src="js/pdf-offline.js"></script>
+<script src="js/notes-goals.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
