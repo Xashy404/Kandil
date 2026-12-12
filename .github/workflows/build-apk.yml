@@ -3,9 +3,7 @@ name: Build Kandil APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
-    paths-ignore:
-      - ".github/**"
+    branches: ["main"]
 
 jobs:
   build:
@@ -39,7 +37,7 @@ jobs:
       - name: Initialize Capacitor Android project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init Kandil com.kandil.reader --web-dir=www
           npx cap add android
           npx cap copy android
