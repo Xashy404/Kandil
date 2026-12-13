@@ -34,6 +34,8 @@
   let saveTimer = null;
   let pdfRenderToken = 0;
   let activeReaderSelection = null;
+  let activeAnnotationIds = [];
+  let annotationRemovalOnly = false;
   let pendingNoteSelection = null;
   let selectionActionTimer = null;
   let rsvpTimer = null;
@@ -218,7 +220,11 @@
 
       card.querySelector(".bk-del").addEventListener("click", async (ev) => {
         ev.stopPropagation();
+        const annotationIds = annotations
+          .filter((annotation) => annotation.bookId === b.id)
+          .map((annotation) => annotation.id);
         await S.deleteBookComplete(b.id);
+        N.removeAnnotations($("reader"), annotationIds);
         annotations = annotations.filter((annotation) => annotation.bookId !== b.id);
         books = await S.getAllBooks();
         renderStats();
@@ -243,8 +249,7 @@
       async (id) => {
         try {
           if (annotations.some((annotation) => annotation.id === id)) {
-            await S.deleteAnnotation(id);
-            annotations = annotations.filter((annotation) => annotation.id !== id);
+            await removeSavedAnnotations([id]);
           } else {
             notes = notes.filter((item) => item.id !== id);
             S.saveNotes(notes);
@@ -257,6 +262,13 @@
         }
       }
     );
+  }
+
+  async function removeSavedAnnotations(ids) {
+    const uniqueIds = Array.from(new Set(ids));
+    await S.deleteAnnotations(uniqueIds);
+    annotations = annotations.filter((annotation) => !uniqueIds.includes(annotation.id));
+    N.removeAnnotations($("reader"), uniqueIds);
   }
 
   function renderGoalsSection() {
@@ -805,7 +817,43 @@
 
   function hideSelectionActions(clearSelection) {
     $("selectionActions").hidden = true;
-    if (clearSelection) activeReaderSelection = null;
+    if (clearSelection) {
+      activeReaderSelection = null;
+      activeAnnotationIds = [];
+      annotationRemovalOnly = false;
+      setSelectionActionMode([]);
+    }
+  }
+
+  function setSelectionActionMode(annotationIds) {
+    activeAnnotationIds = Array.from(new Set(annotationIds));
+    annotationRemovalOnly = activeAnnotationIds.length > 0;
+    ["highlightSelectionBtn", "underlineSelectionBtn", "noteSelectionBtn", "rsvpSelectionBtn"]
+      .forEach((id) => { $(id).hidden = annotationRemovalOnly; });
+
+    const removeButton = $("removeSelectionAnnotationBtn");
+    removeButton.hidden = !annotationRemovalOnly;
+    if (!annotationRemovalOnly) return;
+
+    const selectedAnnotations = annotations.filter((annotation) => activeAnnotationIds.includes(annotation.id));
+    if (selectedAnnotations.length && selectedAnnotations.every((annotation) => annotation.style === "underline")) {
+      removeButton.textContent = "Çizgiyi Kaldır";
+    } else if (selectedAnnotations.length && selectedAnnotations.every((annotation) => annotation.style === "highlight")) {
+      removeButton.textContent = "Vurguyu Kaldır";
+    } else {
+      removeButton.textContent = "İşareti Kaldır";
+    }
+  }
+
+  function positionSelectionActions(rect) {
+    const bar = $("selectionActions");
+    bar.hidden = false;
+    const barBounds = bar.getBoundingClientRect();
+    const left = Math.max(8, Math.min(innerWidth - barBounds.width - 8, rect.left + rect.width / 2 - barBounds.width / 2));
+    const above = rect.top - barBounds.height - 8;
+    const top = above >= 8 ? above : Math.min(innerHeight - barBounds.height - 8, rect.bottom + 8);
+    bar.style.left = `${left}px`;
+    bar.style.top = `${Math.max(8, top)}px`;
   }
 
   function updateSelectionActions() {
@@ -816,20 +864,25 @@
 
     const selected = getReaderSelection();
     if (!selected) {
+      if (annotationRemovalOnly && activeAnnotationIds.length) return;
       hideSelectionActions(true);
       return;
     }
 
     activeReaderSelection = selected;
-    const bar = $("selectionActions");
-    bar.hidden = false;
-    const bounds = selected.rect;
-    const barBounds = bar.getBoundingClientRect();
-    const left = Math.max(8, Math.min(innerWidth - barBounds.width - 8, bounds.left + bounds.width / 2 - barBounds.width / 2));
-    const above = bounds.top - barBounds.height - 8;
-    const top = above >= 8 ? above : Math.min(innerHeight - barBounds.height - 8, bounds.bottom + 8);
-    bar.style.left = `${left}px`;
-    bar.style.top = `${Math.max(8, top)}px`;
+    const selection = window.getSelection();
+    const annotationIds = selection && selection.rangeCount
+      ? N.getAnnotationIdsInRange(selected.root, selection.getRangeAt(0))
+      : [];
+    setSelectionActionMode(annotationIds);
+    positionSelectionActions(selected.rect);
+  }
+
+  function showAnnotationRemovalActions(mark) {
+    activeReaderSelection = null;
+    setSelectionActionMode([mark.dataset.annotationId]);
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    positionSelectionActions(mark.getBoundingClientRect());
   }
 
   function scheduleSelectionActions() {
@@ -1091,6 +1144,21 @@
     showToast(style === "note" ? "Not kaydedildi." : style === "underline" ? "Metnin altı çizildi." : "Metin vurgulandı.");
   }
 
+  async function removeSelectedAnnotations() {
+    const ids = activeAnnotationIds.slice();
+    if (!ids.length) return;
+    try {
+      await removeSavedAnnotations(ids);
+      hideSelectionActions(true);
+      if (window.getSelection) window.getSelection().removeAllRanges();
+      renderStats();
+      renderNotesSection();
+      showToast("Vurgu kaldırıldı.");
+    } catch (error) {
+      showToast("Vurgu kaldırılamadı: " + error.message);
+    }
+  }
+
   function saveCurrentQuote() {
     const text = ($("quoteTextarea").value || "").trim();
     if (!text) {
@@ -1296,6 +1364,7 @@
     });
     $("noteSelectionBtn").addEventListener("click", openSelectionNoteEditor);
     $("rsvpSelectionBtn").addEventListener("click", openRsvp);
+    $("removeSelectionAnnotationBtn").addEventListener("click", removeSelectedAnnotations);
     $("saveAnnotationNoteBtn").addEventListener("click", () => {
       saveSelectionAnnotation("note", $("annotationNoteTextarea").value);
     });
@@ -1332,7 +1401,17 @@
     document.addEventListener("pointerup", scheduleSelectionActions);
     document.addEventListener("touchend", scheduleSelectionActions, { passive: true });
     document.addEventListener("pointerdown", (event) => {
-      if (!$("selectionActions").contains(event.target)) hideSelectionActions(false);
+      if (!$("selectionActions").contains(event.target)) {
+        activeAnnotationIds = [];
+        annotationRemovalOnly = false;
+        setSelectionActionMode([]);
+        hideSelectionActions(false);
+      }
+    });
+    $("reader").addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const mark = target && target.closest(".reader-annotation[data-annotation-id]");
+      if (mark) showAnnotationRemovalActions(mark);
     });
     $("reader").addEventListener("contextmenu", (event) => {
       if (getReaderSelection()) {

@@ -126,9 +126,15 @@ window.KandilStorage = (function () {
     return withStore(STORE_ANNOTATIONS, "readwrite", (st) => st.delete(id));
   }
 
+  function deleteAnnotations(ids) {
+    return withStore(STORE_ANNOTATIONS, "readwrite", (st) => {
+      ids.forEach((id) => st.delete(id));
+    });
+  }
+
   async function deleteAnnotationsForBook(bookId) {
     const annotations = await getAnnotationsForBook(bookId);
-    await Promise.all(annotations.map((annotation) => deleteAnnotation(annotation.id)));
+    await deleteAnnotations(annotations.map((annotation) => annotation.id));
   }
 
   async function deleteBookComplete(id) {
@@ -197,6 +203,7 @@ window.KandilStorage = (function () {
     getAnnotationsForBook,
     putAnnotation,
     deleteAnnotation,
+    deleteAnnotations,
     deleteBookComplete,
     loadSettings,
     saveSettings,

@@ -613,6 +613,7 @@ svg {
   padding: 0 .04em;
   border-radius: .12em;
   color: inherit;
+  cursor: pointer;
 }
 
 .reader-annotation-highlight {

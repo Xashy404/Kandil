@@ -80,7 +80,9 @@ window.KandilNotesGoals = (function () {
       mark.className = `reader-annotation reader-annotation-${annotation.style}`;
       mark.dataset.annotationId = annotation.id;
       mark.style.setProperty("--annotation-color", annotation.color || annotationColor(annotation.style));
-      if (annotation.noteText) mark.title = annotation.noteText;
+      mark.title = annotation.noteText
+        ? `${annotation.noteText} · Dokunarak veya tıklayarak kaldır`
+        : "Dokunarak veya tıklayarak kaldır";
 
       const range = document.createRange();
       range.setStart(segment.node, segment.start);
@@ -95,6 +97,29 @@ window.KandilNotesGoals = (function () {
       .slice()
       .sort((a, b) => Number(b.startOffset) - Number(a.startOffset))
       .forEach((annotation) => wrapAnnotation(container, annotation));
+  }
+
+  function getAnnotationIdsInRange(container, range) {
+    if (!container || !range) return [];
+    return Array.from(container.querySelectorAll(".reader-annotation[data-annotation-id]"))
+      .filter((mark) => range.intersectsNode(mark))
+      .map((mark) => mark.dataset.annotationId)
+      .filter((id, index, ids) => ids.indexOf(id) === index);
+  }
+
+  function removeAnnotations(container, annotationIds) {
+    if (!container || !Array.isArray(annotationIds)) return;
+    const ids = new Set(annotationIds);
+    const marks = Array.from(container.querySelectorAll(".reader-annotation[data-annotation-id]"))
+      .filter((mark) => ids.has(mark.dataset.annotationId))
+      .reverse();
+
+    for (const mark of marks) {
+      const parent = mark.parentNode;
+      if (!parent) continue;
+      mark.replaceWith(...Array.from(mark.childNodes));
+      parent.normalize();
+    }
   }
 
   function renderNotes(notes, query, containerEl, emptyEl, onDelete) {
@@ -251,6 +276,8 @@ window.KandilNotesGoals = (function () {
   return {
     getSelectionOffsets,
     applyAnnotations,
+    getAnnotationIdsInRange,
+    removeAnnotations,
     annotationColor,
     renderNotes,
     renderGoals,
