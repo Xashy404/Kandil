@@ -81,11 +81,6 @@
     root.style.setProperty("--measure", settings.measure);
     root.style.setProperty("--hiza", settings.hiza);
 
-    $("appShell").classList.toggle("collapsed", !!settings.collapsed);
-    $("collapseBtn").innerHTML = settings.collapsed
-      ? "<span>&raquo;</span>"
-      : "<span>&laquo; Daralt</span>";
-
     $("flowPillBtn").textContent = "Okuma Modu: " + (settings.flow ? "Sonsuz" : "Bölüm");
     $("themePillBtn").textContent = "Tema: " + th.label;
     $("qFontLabel").textContent = settings.fontLabel || "Georgia";
@@ -922,12 +917,27 @@
 
   // ---------- Olay Bağlantıları ----------
   function bindEvents() {
-    $("collapseBtn").addEventListener("click", () => {
-      updateSetting({ collapsed: !settings.collapsed });
+    const menuButton = $("mobMenuBtn");
+    const mainMenu = $("mainMenu");
+    const closeMainMenu = () => {
+      mainMenu.hidden = true;
+      menuButton.setAttribute("aria-expanded", "false");
+    };
+
+    menuButton.addEventListener("click", () => {
+      mainMenu.hidden = !mainMenu.hidden;
+      menuButton.setAttribute("aria-expanded", String(!mainMenu.hidden));
     });
 
-    $("mobMenuBtn").addEventListener("click", () => {
-      document.body.classList.toggle("mob-side");
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".main-menu-wrap")) closeMainMenu();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !mainMenu.hidden) {
+        closeMainMenu();
+        menuButton.focus();
+      }
     });
 
     document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
@@ -935,7 +945,7 @@
         const nav = btn.dataset.nav;
         document.querySelectorAll(".nav-item[data-nav]").forEach((x) => x.classList.remove("active"));
         btn.classList.add("active");
-        document.body.classList.remove("mob-side");
+        closeMainMenu();
 
         if (nav === "notes") {
           $("booksPanel").hidden = true;
@@ -972,13 +982,19 @@
     });
 
     $("openBtn").addEventListener("click", () => $("file").click());
-    $("sideAddBtn").addEventListener("click", () => $("file").click());
+    $("menuAddBtn").addEventListener("click", () => {
+      closeMainMenu();
+      $("file").click();
+    });
     $("file").addEventListener("change", async (e) => {
       await handleFiles(e.target.files);
       e.target.value = "";
     });
 
-    $("sideThemeBtn").addEventListener("click", cycleTheme);
+    $("menuThemeBtn").addEventListener("click", () => {
+      closeMainMenu();
+      cycleTheme();
+    });
     $("themePillBtn").addEventListener("click", cycleTheme);
 
     const toggleFlow = () => {
@@ -986,7 +1002,10 @@
       if (curBook && curBook.format === "epub") setupInfiniteObserver();
       showToast("Okuma modu: " + (settings.flow ? "Sonsuz Kaydırma" : "Bölüm"));
     };
-    $("sideFlowBtn").addEventListener("click", toggleFlow);
+    $("menuFlowBtn").addEventListener("click", () => {
+      closeMainMenu();
+      toggleFlow();
+    });
     $("flowPillBtn").addEventListener("click", toggleFlow);
 
     $("fontCycleBtn").addEventListener("click", cycleFont);

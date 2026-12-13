@@ -11,9 +11,14 @@
 <body>
 
 <div class="app" id="appShell">
-  <!-- Sol Kenar Çubuğu -->
-  <aside class="sidebar" id="sidebar">
-    <div class="side-top">
+  <div class="main-col">
+    <header class="topbar">
+      <div class="main-menu-wrap">
+        <button class="btn-pill menu-trigger" id="mobMenuBtn" aria-label="Ana menüyü aç" aria-expanded="false" aria-controls="mainMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <span>Menü</span>
+        </button>
+        <nav class="main-menu" id="mainMenu" aria-label="Ana menü" hidden>
       <button class="nav-item active" data-nav="library">
         <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         <span class="nav-label">Kütüphane</span>
@@ -31,34 +36,22 @@
         <svg viewBox="0 0 24 24"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
         <span class="nav-label">Alıntılar &amp; Notlar</span>
       </button>
-      <button class="nav-item" id="sideFlowBtn">
+      <div class="menu-divider" role="separator"></div>
+      <button class="nav-item" id="menuFlowBtn">
         <svg viewBox="0 0 24 24"><path d="M12 3v18M8 17l4 4 4-4M8 7l4-4 4 4"/></svg>
         <span class="nav-label">Sonsuz Kaydırma</span>
       </button>
-      <button class="nav-item" id="sideAddBtn">
+      <button class="nav-item" id="menuAddBtn">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         <span class="nav-label">Kitap Ekle</span>
       </button>
-      <button class="nav-item" id="sideThemeBtn">
+      <button class="nav-item" id="menuThemeBtn">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <span class="nav-label">Tema Değiştir</span>
       </button>
-    </div>
-
-    <div class="side-bottom">
-      <button class="collapse-btn" id="collapseBtn">
-        <span>&laquo; Daralt</span>
-      </button>
-      <div class="lantern-badge" title="Kandil Çevrimdışı Okuyucu">🕯️</div>
-    </div>
-  </aside>
-
-  <!-- Sağ Ana Bölge -->
-  <div class="main-col">
-    <header class="topbar">
-      <button class="rib" id="mobMenuBtn" aria-label="Menü">
-        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-      </button>
+          <div class="menu-footer">🕯️ Kandil · Çevrimdışı Okuyucu</div>
+        </nav>
+      </div>
       <div class="brand-box">
         <div class="brand-icon">K</div>
         <div>
