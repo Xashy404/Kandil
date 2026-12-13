@@ -14,17 +14,17 @@
 
 ## 📱 Ekran Görüntüleri
 
-![Kandil Kütüphane](https://github.com/user-attachments/assets/789efddc-8a6a-402a-bb91-f7334ee2b912)
-![Okuma Ekranı](https://github.com/user-attachments/assets/58da8247-0296-44e4-ab65-b49ca71dcd08)
-![Metin Seçimi ve Vurgulama](https://github.com/user-attachments/assets/ad813883-e18f-42b7-ae52-9a12a4dbe392)
-![RSVP Hızlı Okuma](https://github.com/user-attachments/assets/0412ee88-6634-4a29-aba0-cc6a6817b181)
+![Kandil Kütüphane](Screenshot_2026-12-13-04-28-30-801_com.kandil.reader.jpg)
+![Okuma Ekranı](Screenshot_2026-12-13-04-28-48-586_com.kandil.reader.jpg)
+![Metin Seçimi ve Vurgulama](Screenshot_2026-12-13-04-28-54-708_com.kandil.reader.jpg)
+![RSVP Hızlı Okuma](Screenshot_2026-12-13-04-29-02-089_com.kandil.reader.jpg)
 
 ### 🎨 Tema Seçenekleri (Bahçe • Gece • Kandil • Siyah)
 
-![Tema Bahçe](https://github.com/user-attachments/assets/5a33e50d-ffe3-4196-99ad-afcf1a724c5d)
-![Tema Gece](https://github.com/user-attachments/assets/5b8bb299-1bca-4b15-b2d8-72aa05bc19d4)
-![Tema Kandil](https://github.com/user-attachments/assets/d9973db6-ca4f-45e6-b94c-2a40810286e7)
-![Tema Siyah](https://github.com/user-attachments/assets/21336b5d-9c08-40e9-ab9c-6a4b7d2445eb)
+![Tema Bahçe](Screenshot_2026-12-13-04-28-07-656_com.kandil.reader.jpg)
+![Tema Gece](Screenshot_2026-12-13-04-28-16-627_com.kandil.reader.jpg)
+![Tema Kandil](Screenshot_2026-12-13-04-28-12-192_com.kandil.reader.jpg)
+![Tema Siyah](Screenshot_2026-12-13-04-28-21-245_com.kandil.reader.jpg)
 
 ## 📥 İndirme ve Kurulum (Kullanıcılar İçin)
 
