@@ -1,8 +1,9 @@
 window.KandilStorage = (function () {
   const DB_NAME = "KandilOfflineDB";
-  const DB_VER = 1;
+  const DB_VER = 2;
   const STORE_BOOKS = "books";
   const STORE_BLOBS = "blobs";
+  const STORE_ANNOTATIONS = "annotations";
 
   const KEY_SET = "kandil_ayar_v1";
   const KEY_NOTES = "kandil_notlar_v1";
@@ -45,6 +46,12 @@ window.KandilStorage = (function () {
         }
         if (!db.objectStoreNames.contains(STORE_BLOBS)) {
           db.createObjectStore(STORE_BLOBS, { keyPath: "id" });
+        }
+        const annotations = db.objectStoreNames.contains(STORE_ANNOTATIONS)
+          ? e.target.transaction.objectStore(STORE_ANNOTATIONS)
+          : db.createObjectStore(STORE_ANNOTATIONS, { keyPath: "id" });
+        if (!annotations.indexNames.contains("bookId")) {
+          annotations.createIndex("bookId", "bookId", { unique: false });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -103,9 +110,31 @@ window.KandilStorage = (function () {
     return withStore(STORE_BLOBS, "readwrite", (st) => st.delete(id));
   }
 
+  function getAllAnnotations() {
+    return withStore(STORE_ANNOTATIONS, "readonly", (st) => st.getAll());
+  }
+
+  function getAnnotationsForBook(bookId) {
+    return withStore(STORE_ANNOTATIONS, "readonly", (st) => st.index("bookId").getAll(bookId));
+  }
+
+  function putAnnotation(annotation) {
+    return withStore(STORE_ANNOTATIONS, "readwrite", (st) => st.put(annotation));
+  }
+
+  function deleteAnnotation(id) {
+    return withStore(STORE_ANNOTATIONS, "readwrite", (st) => st.delete(id));
+  }
+
+  async function deleteAnnotationsForBook(bookId) {
+    const annotations = await getAnnotationsForBook(bookId);
+    await Promise.all(annotations.map((annotation) => deleteAnnotation(annotation.id)));
+  }
+
   async function deleteBookComplete(id) {
     await deleteBookMeta(id);
     await deleteBlobBuffer(id);
+    await deleteAnnotationsForBook(id);
   }
 
   function loadSettings() {
@@ -164,6 +193,10 @@ window.KandilStorage = (function () {
     getBlobBuffer,
     putBlobBuffer,
     deleteBlobBuffer,
+    getAllAnnotations,
+    getAnnotationsForBook,
+    putAnnotation,
+    deleteAnnotation,
     deleteBookComplete,
     loadSettings,
     saveSettings,

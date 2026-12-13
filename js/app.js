@@ -20,6 +20,7 @@
 
   let settings = S.loadSettings();
   let notes = S.loadNotes();
+  let annotations = [];
   let goals = S.loadGoals();
   let books = [];
   let activeFilter = "library";
@@ -32,6 +33,9 @@
   let observer = null;
   let saveTimer = null;
   let pdfRenderToken = 0;
+  let activeReaderSelection = null;
+  let pendingNoteSelection = null;
+  let selectionActionTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -135,7 +139,7 @@
     $("stChapters").textContent = String(totalUnits);
     const avg = books.length ? Math.round(sumPct / books.length) : 0;
     $("stAvg").textContent = "%" + avg;
-    $("stNotesCount").textContent = String(notes.length);
+    $("stNotesCount").textContent = String(notes.length + annotations.length);
   }
 
   function getFilteredBooks() {
@@ -218,29 +222,42 @@
       card.querySelector(".bk-del").addEventListener("click", async (ev) => {
         ev.stopPropagation();
         await S.deleteBookComplete(b.id);
+        annotations = annotations.filter((annotation) => annotation.bookId !== b.id);
         books = await S.getAllBooks();
         renderStats();
+        renderNotesSection();
         renderLibrary();
         showToast("Eser kütüphaneden kaldırıldı.");
       });
 
-      card.addEventListener("click", () => openBookById(b.id));
+      card.addEventListener("click", () => {
+        openBookById(b.id).catch((error) => showToast("Kitap açılamadı: " + error.message));
+      });
       grid.appendChild(card);
     }
   }
 
   function renderNotesSection() {
     N.renderNotes(
-      notes,
+      [...annotations, ...notes],
       searchQuery,
       $("notesList"),
       $("notesEmpty"),
-      (id) => {
-        notes = notes.filter((x) => x.id !== id);
-        S.saveNotes(notes);
-        renderStats();
-        renderNotesSection();
-        showToast("Not silindi.");
+      async (id) => {
+        try {
+          if (annotations.some((annotation) => annotation.id === id)) {
+            await S.deleteAnnotation(id);
+            annotations = annotations.filter((annotation) => annotation.id !== id);
+          } else {
+            notes = notes.filter((item) => item.id !== id);
+            S.saveNotes(notes);
+          }
+          renderStats();
+          renderNotesSection();
+          showToast("Not silindi.");
+        } catch (error) {
+          showToast("Not silinemedi: " + error.message);
+        }
       }
     );
   }
@@ -376,6 +393,17 @@
     }
   }
 
+  function applySavedAnnotations(root, location) {
+    if (!curBook || !root) return;
+    const saved = annotations.filter((annotation) => {
+      if (annotation.bookId !== curBook.meta.id) return false;
+      return curBook.format === "pdf"
+        ? annotation.pageNumber === location.pageNumber
+        : annotation.chapterIndex === location.chapterIndex;
+    });
+    N.applyAnnotations(root, saved);
+  }
+
   function disconnectObserver() {
     if (observer) {
       observer.disconnect();
@@ -410,6 +438,10 @@
     if (nextIdx < 0 || nextIdx >= curBook.spine.length) return;
     if (appendMode && loadedChapters.has(nextIdx)) return;
 
+    if (!appendMode) {
+      hideSelectionActions(true);
+      if (window.getSelection) window.getSelection().removeAllRanges();
+    }
     curSpineIdx = nextIdx;
     loadedChapters.add(nextIdx);
 
@@ -429,9 +461,11 @@
     const rendered = await E.renderChapter(curBook, nextIdx);
     const block = document.createElement("div");
     block.className = "chap-block";
+    block.dataset.chapterIndex = String(nextIdx);
     block.innerHTML = rendered.html;
     styleDialogue(block);
     chapEl.appendChild(block);
+    applySavedAnnotations(block, { chapterIndex: nextIdx });
 
     $("chapT").textContent = `Bölüm ${nextIdx + 1} / ${curBook.spine.length}`;
     updateProgress();
@@ -478,6 +512,8 @@
   async function renderPdfPage(pageIndex) {
     if (!curBook || curBook.format !== "pdf") return;
     const book = curBook;
+    hideSelectionActions(true);
+    if (window.getSelection) window.getSelection().removeAllRanges();
     curSpineIdx = Math.max(0, Math.min(book.totalPages - 1, pageIndex));
     const pageNumber = curSpineIdx + 1;
     const renderToken = ++pdfRenderToken;
@@ -499,6 +535,7 @@
 
     try {
       await P.renderPage(book.pdfDocument, pageNumber, canvasWrap);
+      applySavedAnnotations(canvasWrap.querySelector(".pdf-text-layer"), { pageNumber });
     } catch (error) {
       if (renderToken !== pdfRenderToken || curBook !== book) return;
       const errorMessage = document.createElement("p");
@@ -546,9 +583,11 @@
         const r = await E.renderChapter(curBook, startIdx);
         const blk = document.createElement("div");
         blk.className = "chap-block";
+        blk.dataset.chapterIndex = String(startIdx);
         blk.innerHTML = r.html;
         styleDialogue(blk);
         $("chap").appendChild(blk);
+        applySavedAnnotations(blk, { chapterIndex: startIdx });
         $("chapT").textContent = `Bölüm ${startIdx + 1} / ${parsed.spine.length}`;
         setupInfiniteObserver();
       }
@@ -585,6 +624,8 @@
   function closeReader() {
     const loadingTask = curBook && curBook.loadingTask;
     pdfRenderToken++;
+    hideSelectionActions(true);
+    pendingNoteSelection = null;
     disconnectObserver();
     curBook = null;
     document.body.classList.remove("reading", "hide-ui");
@@ -606,6 +647,13 @@
   function closeSheets() {
     $("scrim").classList.remove("on");
     document.querySelectorAll(".sheet.on").forEach((s) => s.classList.remove("on"));
+    $("quoteTextarea").readOnly = false;
+    $("annotationNoteRow").hidden = true;
+    $("saveAnnotationNoteBtn").hidden = true;
+    $("saveQuoteBtn").hidden = false;
+    pendingNoteSelection = null;
+    activeReaderSelection = null;
+    hideSelectionActions(false);
   }
 
   function openTocSheet() {
@@ -713,9 +761,142 @@
   }
 
   function openQuoteSheet() {
+    pendingNoteSelection = null;
+    hideSelectionActions(false);
+    $("quoteTextarea").readOnly = false;
+    $("annotationNoteRow").hidden = true;
+    $("saveAnnotationNoteBtn").hidden = true;
+    $("saveQuoteBtn").hidden = false;
     const sel = window.getSelection ? String(window.getSelection().toString() || "").trim() : "";
     $("quoteTextarea").value = sel;
     openSheet("sh-quote");
+  }
+
+  function selectionRoot(node) {
+    const element = node && node.nodeType === Node.ELEMENT_NODE ? node : node && node.parentElement;
+    return element ? element.closest(".pdf-text-layer, .chap-block") : null;
+  }
+
+  function getReaderSelection() {
+    if (!curBook || !document.body.classList.contains("reading")) return null;
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return null;
+    const range = selection.getRangeAt(0);
+    const startRoot = selectionRoot(range.startContainer);
+    const endRoot = selectionRoot(range.endContainer);
+    if (!startRoot || startRoot !== endRoot || !startRoot.closest("#reader")) return null;
+
+    const offsets = N.getSelectionOffsets(startRoot, range);
+    if (!offsets) return null;
+    const rect = range.getBoundingClientRect();
+    const isPdf = startRoot.classList.contains("pdf-text-layer");
+    const chapterIndex = isPdf ? null : Number(startRoot.dataset.chapterIndex);
+    if (!isPdf && !Number.isInteger(chapterIndex)) return null;
+
+    return {
+      book: curBook,
+      root: startRoot,
+      text: offsets.text,
+      startOffset: offsets.startOffset,
+      endOffset: offsets.endOffset,
+      pageNumber: isPdf ? curSpineIdx + 1 : null,
+      chapterIndex,
+      locationLabel: isPdf ? `Sayfa ${curSpineIdx + 1}` : `Bölüm ${chapterIndex + 1}`,
+      rect
+    };
+  }
+
+  function hideSelectionActions(clearSelection) {
+    $("selectionActions").hidden = true;
+    if (clearSelection) activeReaderSelection = null;
+  }
+
+  function updateSelectionActions() {
+    if (document.querySelector(".sheet.on")) {
+      hideSelectionActions(false);
+      return;
+    }
+
+    const selected = getReaderSelection();
+    if (!selected) {
+      hideSelectionActions(true);
+      return;
+    }
+
+    activeReaderSelection = selected;
+    const bar = $("selectionActions");
+    bar.hidden = false;
+    const bounds = selected.rect;
+    const barBounds = bar.getBoundingClientRect();
+    const left = Math.max(8, Math.min(innerWidth - barBounds.width - 8, bounds.left + bounds.width / 2 - barBounds.width / 2));
+    const above = bounds.top - barBounds.height - 8;
+    const top = above >= 8 ? above : Math.min(innerHeight - barBounds.height - 8, bounds.bottom + 8);
+    bar.style.left = `${left}px`;
+    bar.style.top = `${Math.max(8, top)}px`;
+  }
+
+  function scheduleSelectionActions() {
+    clearTimeout(selectionActionTimer);
+    selectionActionTimer = setTimeout(updateSelectionActions, 70);
+  }
+
+  function openSelectionNoteEditor() {
+    if (!activeReaderSelection) return;
+    pendingNoteSelection = activeReaderSelection;
+    $("quoteTextarea").value = pendingNoteSelection.text;
+    $("quoteTextarea").readOnly = true;
+    $("annotationNoteTextarea").value = "";
+    $("annotationNoteRow").hidden = false;
+    $("saveAnnotationNoteBtn").hidden = false;
+    $("saveQuoteBtn").hidden = true;
+    hideSelectionActions(false);
+    openSheet("sh-quote");
+  }
+
+  async function saveSelectionAnnotation(style, noteText) {
+    const selected = activeReaderSelection;
+    if (!selected || !curBook || selected.book !== curBook) {
+      showToast("Metin seçimi artık geçerli değil. Yeniden seçip deneyin.");
+      closeSheets();
+      hideSelectionActions(true);
+      return;
+    }
+
+    const annotation = {
+      id: "an_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+      kind: "annotation",
+      bookId: selected.book.meta.id,
+      bookTitle: selected.book.title,
+      chapterTitle: selected.locationLabel,
+      locationLabel: selected.locationLabel,
+      format: selected.book.format,
+      chapterIndex: selected.chapterIndex,
+      pageNumber: selected.pageNumber,
+      startOffset: selected.startOffset,
+      endOffset: selected.endOffset,
+      text: selected.text,
+      noteText: String(noteText || "").trim(),
+      style,
+      color: N.annotationColor(style),
+      date: new Date().toLocaleDateString("tr-TR"),
+      createdAt: Date.now()
+    };
+
+    try {
+      await S.putAnnotation(annotation);
+    } catch (error) {
+      showToast("Vurgu kaydedilemedi: " + error.message);
+      return;
+    }
+
+    annotations.unshift(annotation);
+    if (selected.root.isConnected) N.applyAnnotations(selected.root, [annotation]);
+    renderStats();
+    renderNotesSection();
+    if (pendingNoteSelection) closeSheets();
+    hideSelectionActions(true);
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    showToast(style === "note" ? "Not kaydedildi." : style === "underline" ? "Metnin altı çizildi." : "Metin vurgulandı.");
   }
 
   function saveCurrentQuote() {
@@ -827,7 +1008,7 @@
 
     // Markdown Alıntı Dışa Aktarma
     $("exportMdBtn").addEventListener("click", () => {
-      const ok = N.exportNotesAsMarkdown(notes);
+      const ok = N.exportNotesAsMarkdown([...annotations, ...notes]);
       showToast(ok ? "Markdown (.md) dosyası indirildi." : "Dışa aktarılacak alıntı bulunamadı.");
     });
 
@@ -873,6 +1054,29 @@
     $("setBtn").addEventListener("click", openSettingsSheet);
     $("quoteBtn").addEventListener("click", openQuoteSheet);
     $("saveQuoteBtn").addEventListener("click", saveCurrentQuote);
+    $("highlightSelectionBtn").addEventListener("click", () => {
+      saveSelectionAnnotation("highlight", "");
+    });
+    $("underlineSelectionBtn").addEventListener("click", () => {
+      saveSelectionAnnotation("underline", "");
+    });
+    $("noteSelectionBtn").addEventListener("click", openSelectionNoteEditor);
+    $("saveAnnotationNoteBtn").addEventListener("click", () => {
+      saveSelectionAnnotation("note", $("annotationNoteTextarea").value);
+    });
+
+    document.addEventListener("selectionchange", scheduleSelectionActions);
+    document.addEventListener("pointerup", scheduleSelectionActions);
+    document.addEventListener("touchend", scheduleSelectionActions, { passive: true });
+    document.addEventListener("pointerdown", (event) => {
+      if (!$("selectionActions").contains(event.target)) hideSelectionActions(false);
+    });
+    $("reader").addEventListener("contextmenu", (event) => {
+      if (getReaderSelection()) {
+        event.preventDefault();
+        updateSelectionActions();
+      }
+    });
 
     $("prevB").addEventListener("click", async () => {
       if (!curBook) return;
@@ -913,10 +1117,13 @@
     try {
       await S.openDB();
       books = await S.getAllBooks();
+      annotations = await S.getAllAnnotations();
     } catch (_) {
       books = [];
+      annotations = [];
     }
     renderStats();
+    renderNotesSection();
     renderLibrary();
   }
 

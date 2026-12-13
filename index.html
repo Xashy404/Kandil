@@ -221,6 +221,12 @@
   </footer>
 </section>
 
+<div id="selectionActions" class="selection-actions" role="toolbar" aria-label="Seçili metin işlemleri" hidden>
+  <button type="button" id="highlightSelectionBtn">Vurgula</button>
+  <button type="button" id="underlineSelectionBtn">Altını çiz</button>
+  <button type="button" id="noteSelectionBtn">Not ekle</button>
+</div>
+
 <div id="scrim"></div>
 <div class="sheet" id="sh-toc"><h2>İçindekiler</h2><div id="toc"></div></div>
 <div class="sheet" id="sh-set"><h2>Okuma Ayarları</h2><div id="setBody"></div></div>
@@ -230,7 +236,12 @@
     <label>Seçili metin veya kendi notun:</label>
     <textarea id="quoteTextarea" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);resize:vertical"></textarea>
   </div>
+  <div class="s-row" id="annotationNoteRow" hidden>
+    <label for="annotationNoteTextarea">Notunuz (isteğe bağlı):</label>
+    <textarea id="annotationNoteTextarea" rows="3" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);resize:vertical"></textarea>
+  </div>
   <button class="btn-pill primary" id="saveQuoteBtn" style="width:100%;justify-content:center;padding:11px">Notu Kaydet</button>
+  <button class="btn-pill primary" id="saveAnnotationNoteBtn" style="width:100%;justify-content:center;padding:11px" hidden>Seçili Metne Not Ekle</button>
 </div>
 <div id="toast" hidden></div>
 

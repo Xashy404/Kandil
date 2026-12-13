@@ -19,6 +19,84 @@ window.KandilNotesGoals = (function () {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function getSelectionOffsets(container, range) {
+    if (
+      !container ||
+      !range ||
+      !container.contains(range.startContainer) ||
+      !container.contains(range.endContainer)
+    ) {
+      return null;
+    }
+
+    const rawText = range.toString();
+    const text = rawText.trim();
+    if (!text) return null;
+
+    const prefix = document.createRange();
+    prefix.selectNodeContents(container);
+    prefix.setEnd(range.startContainer, range.startOffset);
+    const leadingWhitespace = rawText.length - rawText.trimStart().length;
+    const startOffset = prefix.toString().length + leadingWhitespace;
+
+    return {
+      text,
+      startOffset,
+      endOffset: startOffset + text.length
+    };
+  }
+
+  function annotationColor(style) {
+    if (style === "underline") return "#d68576";
+    if (style === "note") return "#6d8764";
+    return "#f2d675";
+  }
+
+  function wrapAnnotation(container, annotation) {
+    const start = Number(annotation.startOffset);
+    const end = Number(annotation.endOffset);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return;
+    if (!["highlight", "underline", "note"].includes(annotation.style)) return;
+
+    const segments = [];
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    let node;
+    let position = 0;
+    while ((node = walker.nextNode())) {
+      const nodeStart = position;
+      const nodeEnd = nodeStart + node.nodeValue.length;
+      if (nodeEnd > start && nodeStart < end) {
+        segments.push({
+          node,
+          start: Math.max(0, start - nodeStart),
+          end: Math.min(node.nodeValue.length, end - nodeStart)
+        });
+      }
+      position = nodeEnd;
+    }
+
+    for (const segment of segments.reverse()) {
+      const mark = document.createElement("mark");
+      mark.className = `reader-annotation reader-annotation-${annotation.style}`;
+      mark.dataset.annotationId = annotation.id;
+      mark.style.setProperty("--annotation-color", annotation.color || annotationColor(annotation.style));
+      if (annotation.noteText) mark.title = annotation.noteText;
+
+      const range = document.createRange();
+      range.setStart(segment.node, segment.start);
+      range.setEnd(segment.node, segment.end);
+      range.surroundContents(mark);
+    }
+  }
+
+  function applyAnnotations(container, annotations) {
+    if (!container || !Array.isArray(annotations)) return;
+    annotations
+      .slice()
+      .sort((a, b) => Number(b.startOffset) - Number(a.startOffset))
+      .forEach((annotation) => wrapAnnotation(container, annotation));
+  }
+
   function renderNotes(notes, query, containerEl, emptyEl, onDelete) {
     if (!containerEl) return;
     const q = (query || "").trim().toLowerCase();
@@ -26,8 +104,10 @@ window.KandilNotesGoals = (function () {
       ? notes.filter(
           (n) =>
             (n.text || "").toLowerCase().includes(q) ||
+            (n.noteText || "").toLowerCase().includes(q) ||
             (n.bookTitle || "").toLowerCase().includes(q) ||
-            (n.chapterTitle || "").toLowerCase().includes(q)
+            (n.chapterTitle || "").toLowerCase().includes(q) ||
+            (n.locationLabel || "").toLowerCase().includes(q)
         )
       : notes;
 
@@ -41,14 +121,22 @@ window.KandilNotesGoals = (function () {
     for (const item of filtered) {
       const card = document.createElement("div");
       card.className = "note-card";
+      if (item.kind === "annotation") {
+        card.classList.add("annotation-card", `annotation-${item.style}`);
+        card.style.setProperty("--annotation-color", item.color || annotationColor(item.style));
+      }
 
       const left = document.createElement("div");
       left.style.flex = "1";
+      const annotationLabel =
+        item.style === "underline" ? "Altı çizili" : item.style === "note" ? "Not" : "Vurgulama";
       left.innerHTML = `
+        ${item.kind === "annotation" ? `<div class="annotation-type">${annotationLabel}</div>` : ""}
         <div class="note-quote">“${escapeHtml(item.text)}”</div>
+        ${item.noteText ? `<div class="annotation-note">${escapeHtml(item.noteText)}</div>` : ""}
         <div class="note-meta">
           <b>${escapeHtml(item.bookTitle || "Genel Not")}</b>
-          ${item.chapterTitle ? " · " + escapeHtml(item.chapterTitle) : ""}
+          ${(item.locationLabel || item.chapterTitle) ? " · " + escapeHtml(item.locationLabel || item.chapterTitle) : ""}
           ${item.date ? " · " + escapeHtml(item.date) : ""}
         </div>
       `;
@@ -119,6 +207,7 @@ window.KandilNotesGoals = (function () {
       lines.push("");
       for (const item of items) {
         lines.push(`> ${item.text.replace(/\n/g, "\n> ")}`);
+        if (item.noteText) lines.push(`> Not: ${item.noteText.replace(/\n/g, "\n> ")}`);
         const meta = [item.chapterTitle, item.date].filter(Boolean).join(" · ");
         if (meta) lines.push(`*— ${meta}*`);
         lines.push("");
@@ -160,6 +249,9 @@ window.KandilNotesGoals = (function () {
   }
 
   return {
+    getSelectionOffsets,
+    applyAnnotations,
+    annotationColor,
     renderNotes,
     renderGoals,
     exportNotesAsMarkdown,

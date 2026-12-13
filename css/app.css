@@ -631,6 +631,72 @@ svg {
   margin-top: 4px;
 }
 
+.annotation-card {
+  border-left-color: var(--annotation-color, var(--accent));
+}
+
+.annotation-type {
+  margin-bottom: 4px;
+  color: var(--annotation-color, var(--accent));
+  font: 700 .7rem var(--ui-font);
+  text-transform: uppercase;
+}
+
+.annotation-note {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: .86rem;
+  white-space: pre-wrap;
+}
+
+.reader-annotation {
+  padding: 0 .04em;
+  border-radius: .12em;
+  color: inherit;
+}
+
+.reader-annotation-highlight {
+  background-color: color-mix(in srgb, var(--annotation-color) 45%, transparent);
+}
+
+.reader-annotation-underline {
+  background: transparent;
+  text-decoration: underline 2px var(--annotation-color);
+  text-underline-offset: .14em;
+}
+
+.reader-annotation-note {
+  background-color: color-mix(in srgb, var(--annotation-color) 12%, transparent);
+  text-decoration: underline dotted 1px var(--annotation-color);
+  text-underline-offset: .14em;
+}
+
+.selection-actions {
+  position: fixed;
+  z-index: 65;
+  display: flex;
+  gap: 4px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.selection-actions button {
+  padding: 7px 9px;
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+
+.selection-actions button:hover,
+.selection-actions button:focus-visible {
+  background: var(--surface-2);
+}
+
 /* Alt İkili Grid: Hızlı Ayarlar & Hedefler */
 .bottom-grid {
   display: grid;
@@ -1076,7 +1142,7 @@ body.tire.italik .dt {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  opacity: .25;
+  opacity: 1;
   line-height: 1;
   text-align: initial;
   transform-origin: 0 0;
