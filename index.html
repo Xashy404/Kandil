@@ -218,6 +218,41 @@
   <button type="button" id="highlightSelectionBtn">Vurgula</button>
   <button type="button" id="underlineSelectionBtn">Altını çiz</button>
   <button type="button" id="noteSelectionBtn">Not ekle</button>
+  <button type="button" id="rsvpSelectionBtn">Hızlı Oku</button>
+</div>
+
+<div class="rsvp-overlay" id="rsvpOverlay" hidden>
+  <section class="rsvp-dialog" role="dialog" aria-modal="true" aria-labelledby="rsvpTitle">
+    <header class="rsvp-header">
+      <div>
+        <h2 id="rsvpTitle">Hızlı Oku</h2>
+        <p id="rsvpLocation" class="rsvp-location"></p>
+      </div>
+      <button type="button" class="rsvp-close" id="rsvpCloseBtn" aria-label="Hızlı okumadan çık">×</button>
+    </header>
+    <div class="rsvp-stage" aria-live="off" aria-label="Görüntülenen kelime">
+      <span id="rsvpBefore" class="rsvp-word-side"></span><span id="rsvpFocus" class="rsvp-word-focus"></span><span id="rsvpAfter" class="rsvp-word-side"></span>
+    </div>
+    <p class="rsvp-progress" id="rsvpProgress" aria-live="polite"></p>
+    <div class="rsvp-controls" aria-label="Kelime gezinme">
+      <button type="button" class="rsvp-control" id="rsvpPrevSentenceBtn" aria-label="Önceki cümle">« Cümle</button>
+      <button type="button" class="rsvp-control" id="rsvpPrevWordBtn" aria-label="Önceki kelime">‹ Kelime</button>
+      <button type="button" class="rsvp-control primary" id="rsvpPlayBtn">Duraklat</button>
+      <button type="button" class="rsvp-control" id="rsvpNextWordBtn" aria-label="Sonraki kelime">Kelime ›</button>
+      <button type="button" class="rsvp-control" id="rsvpNextSentenceBtn" aria-label="Sonraki cümle">Cümle »</button>
+    </div>
+    <div class="rsvp-speed">
+      <button type="button" class="rsvp-speed-step" id="rsvpSlowerBtn" aria-label="Hızı azalt">−</button>
+      <label for="rsvpSpeed">Hız</label>
+      <input type="range" id="rsvpSpeed" min="150" max="600" step="25" value="300">
+      <button type="button" class="rsvp-speed-step" id="rsvpFasterBtn" aria-label="Hızı artır">+</button>
+      <output id="rsvpWpm" for="rsvpSpeed">300 WPM</output>
+    </div>
+    <label class="rsvp-orp-toggle">
+      <input type="checkbox" id="rsvpOrpToggle" checked>
+      <span>Odak harfini vurgula</span>
+    </label>
+  </section>
 </div>
 
 <div id="scrim"></div>

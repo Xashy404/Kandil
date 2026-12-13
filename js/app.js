@@ -36,6 +36,8 @@
   let activeReaderSelection = null;
   let pendingNoteSelection = null;
   let selectionActionTimer = null;
+  let rsvpTimer = null;
+  let rsvpState = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -835,6 +837,201 @@
     selectionActionTimer = setTimeout(updateSelectionActions, 70);
   }
 
+  function buildRsvpTokens(root, rawStartOffset) {
+    const blockTags = new Set(["ADDRESS", "BLOCKQUOTE", "DIV", "H1", "H2", "H3", "H4", "LI", "OL", "P", "PRE", "SECTION", "UL"]);
+    const sourceOffsets = [];
+    let stream = "";
+    let rawOffset = 0;
+    let streamStartOffset = null;
+
+    const addBoundary = () => {
+      if (stream && !/\s$/u.test(stream)) {
+        stream += "\n";
+        sourceOffsets.push(rawOffset);
+      }
+    };
+
+    const visit = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const value = node.nodeValue || "";
+        if (streamStartOffset === null && rawStartOffset >= rawOffset && rawStartOffset <= rawOffset + value.length) {
+          streamStartOffset = stream.length + rawStartOffset - rawOffset;
+        }
+        for (let index = 0; index < value.length; index++) sourceOffsets.push(rawOffset + index);
+        stream += value;
+        rawOffset += value.length;
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+      const isBlock = blockTags.has(node.tagName);
+      if (isBlock || node.tagName === "BR") addBoundary();
+      if (node.tagName !== "BR") {
+        for (const child of node.childNodes) visit(child);
+      }
+      if (isBlock || node.tagName === "BR") addBoundary();
+    };
+
+    visit(root);
+    const matches = [...stream.matchAll(/\S+/gu)];
+    const tokens = [];
+    let previousMatch = null;
+    for (const match of matches) {
+      tokens.push({
+        text: match[0],
+        rawOffset: sourceOffsets[match.index] ?? rawOffset,
+        sentenceStart: !previousMatch ||
+          /[\r\n]/u.test(stream.slice(previousMatch.index + previousMatch[0].length, match.index)) ||
+          /[.!?…]["'”’)\]]*$/u.test(previousMatch[0])
+      });
+      previousMatch = match;
+    }
+
+    const start = streamStartOffset ?? 0;
+    let startIndex = matches.findIndex((match) => match.index + match[0].length > start);
+    if (startIndex < 0) startIndex = Math.max(0, tokens.length - 1);
+    return { tokens, startIndex };
+  }
+
+  function rsvpFocalIndex(word) {
+    const chars = Array.from(word);
+    if (chars.length < 2) return 0;
+    if (chars.length <= 5) return 1;
+    if (chars.length <= 9) return 2;
+    if (chars.length <= 13) return 3;
+    return Math.min(4, chars.length - 1);
+  }
+
+  function renderRsvpWord() {
+    if (!rsvpState) return;
+    const token = rsvpState.tokens[rsvpState.index];
+    if (!token) return;
+    const chars = Array.from(token.text);
+    const focalIndex = rsvpFocalIndex(token.text);
+    $("rsvpBefore").textContent = chars.slice(0, focalIndex).join("");
+    $("rsvpFocus").textContent = chars[focalIndex] || "";
+    $("rsvpAfter").textContent = chars.slice(focalIndex + 1).join("");
+    $("rsvpProgress").textContent = `${rsvpState.index + 1} / ${rsvpState.tokens.length} kelime`;
+    $("rsvpPlayBtn").textContent = rsvpState.playing ? "Duraklat" : "Oynat";
+    $("rsvpSpeed").value = String(rsvpState.wpm);
+    $("rsvpWpm").textContent = `${rsvpState.wpm} WPM`;
+    $("rsvpOverlay").classList.toggle("no-orp", !$("rsvpOrpToggle").checked);
+  }
+
+  function scheduleRsvpTick() {
+    clearTimeout(rsvpTimer);
+    if (!rsvpState || !rsvpState.playing) return;
+    const currentWord = rsvpState.tokens[rsvpState.index].text;
+    const punctuationPause = /[.!?…]["'”’)\]]*$/u.test(currentWord) ? 2 : /[,;:]["'”’)\]]*$/u.test(currentWord) ? 1.4 : 1;
+    rsvpTimer = setTimeout(() => {
+      if (!rsvpState || !rsvpState.playing) return;
+      if (rsvpState.index >= rsvpState.tokens.length - 1) {
+        rsvpState.playing = false;
+        renderRsvpWord();
+        return;
+      }
+      rsvpState.index++;
+      renderRsvpWord();
+      scheduleRsvpTick();
+    }, (60000 / rsvpState.wpm) * punctuationPause);
+  }
+
+  function setRsvpPlaying(playing) {
+    if (!rsvpState) return;
+    if (playing && rsvpState.index === rsvpState.tokens.length - 1) {
+      rsvpState.index = rsvpState.startIndex;
+    }
+    rsvpState.playing = playing;
+    renderRsvpWord();
+    scheduleRsvpTick();
+  }
+
+  function stepRsvpWord(direction) {
+    if (!rsvpState) return;
+    rsvpState.index = Math.max(0, Math.min(rsvpState.tokens.length - 1, rsvpState.index + direction));
+    renderRsvpWord();
+    scheduleRsvpTick();
+  }
+
+  function stepRsvpSentence(direction) {
+    if (!rsvpState) return;
+    const starts = rsvpState.tokens
+      .map((token, index) => token.sentenceStart ? index : -1)
+      .filter((index) => index >= 0);
+    const currentSentence = starts.reduce((found, start, index) => start <= rsvpState.index ? index : found, 0);
+    const targetSentence = Math.max(0, Math.min(starts.length - 1, currentSentence + direction));
+    if (targetSentence !== currentSentence) rsvpState.index = starts[targetSentence];
+    else if (direction > 0) rsvpState.index = rsvpState.tokens.length - 1;
+    renderRsvpWord();
+    scheduleRsvpTick();
+  }
+
+  function readerRangeAtOffset(root, offset) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let remaining = Math.max(0, offset);
+    let node;
+    let lastNode = null;
+    while ((node = walker.nextNode())) {
+      lastNode = node;
+      if (remaining <= node.nodeValue.length) {
+        const start = Math.min(remaining, node.nodeValue.length);
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, Math.min(node.nodeValue.length, start + 1));
+        if (range.collapsed && start > 0) range.setStart(node, start - 1);
+        return range;
+      }
+      remaining -= node.nodeValue.length;
+    }
+    if (!lastNode) return null;
+    const range = document.createRange();
+    range.selectNodeContents(lastNode);
+    range.collapse(false);
+    return range;
+  }
+
+  function closeRsvp() {
+    if (!rsvpState) return;
+    clearTimeout(rsvpTimer);
+    const { root, tokens, index } = rsvpState;
+    const rawOffset = tokens[index].rawOffset;
+    rsvpState = null;
+    $("rsvpOverlay").hidden = true;
+    document.body.classList.remove("rsvp-open");
+    hideSelectionActions(true);
+    if (window.getSelection) window.getSelection().removeAllRanges();
+
+    if (root.isConnected) {
+      const range = readerRangeAtOffset(root, rawOffset);
+      const rect = range && range.getBoundingClientRect();
+      if (rect && (rect.width || rect.height)) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - innerHeight * .42), behavior: "smooth" });
+      } else {
+        root.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
+  }
+
+  function openRsvp() {
+    const selected = activeReaderSelection;
+    if (!selected || !selected.root.isConnected) return;
+    const { tokens, startIndex } = buildRsvpTokens(selected.root, selected.startOffset);
+    if (!tokens.length) {
+      showToast("Bu seçim için okunabilir metin bulunamadı.");
+      return;
+    }
+
+    rsvpState = { root: selected.root, tokens, index: startIndex, startIndex, wpm: 300, playing: true };
+    $("rsvpLocation").textContent = `${selected.book.title} · ${selected.locationLabel}`;
+    $("rsvpOverlay").hidden = false;
+    document.body.classList.add("rsvp-open");
+    hideSelectionActions(false);
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    renderRsvpWord();
+    scheduleRsvpTick();
+    $("rsvpPlayBtn").focus();
+  }
+
   function openSelectionNoteEditor() {
     if (!activeReaderSelection) return;
     pendingNoteSelection = activeReaderSelection;
@@ -934,6 +1131,24 @@
     });
 
     document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && rsvpState) {
+        closeRsvp();
+        return;
+      }
+      if (event.key === "Tab" && rsvpState) {
+        const focusable = Array.from($("rsvpOverlay").querySelectorAll("button, input"))
+          .filter((element) => !element.disabled);
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !$("rsvpOverlay").contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (event.key === "Escape" && !mainMenu.hidden) {
         closeMainMenu();
         menuButton.focus();
@@ -1080,9 +1295,38 @@
       saveSelectionAnnotation("underline", "");
     });
     $("noteSelectionBtn").addEventListener("click", openSelectionNoteEditor);
+    $("rsvpSelectionBtn").addEventListener("click", openRsvp);
     $("saveAnnotationNoteBtn").addEventListener("click", () => {
       saveSelectionAnnotation("note", $("annotationNoteTextarea").value);
     });
+    $("rsvpCloseBtn").addEventListener("click", closeRsvp);
+    $("rsvpOverlay").addEventListener("click", (event) => {
+      if (event.target === $("rsvpOverlay")) closeRsvp();
+    });
+    $("rsvpPlayBtn").addEventListener("click", () => setRsvpPlaying(!rsvpState || !rsvpState.playing));
+    $("rsvpPrevWordBtn").addEventListener("click", () => stepRsvpWord(-1));
+    $("rsvpNextWordBtn").addEventListener("click", () => stepRsvpWord(1));
+    $("rsvpPrevSentenceBtn").addEventListener("click", () => stepRsvpSentence(-1));
+    $("rsvpNextSentenceBtn").addEventListener("click", () => stepRsvpSentence(1));
+    $("rsvpSlowerBtn").addEventListener("click", () => {
+      if (!rsvpState) return;
+      rsvpState.wpm = Math.max(150, rsvpState.wpm - 25);
+      renderRsvpWord();
+      scheduleRsvpTick();
+    });
+    $("rsvpFasterBtn").addEventListener("click", () => {
+      if (!rsvpState) return;
+      rsvpState.wpm = Math.min(600, rsvpState.wpm + 25);
+      renderRsvpWord();
+      scheduleRsvpTick();
+    });
+    $("rsvpSpeed").addEventListener("input", (event) => {
+      if (!rsvpState) return;
+      rsvpState.wpm = Number(event.target.value);
+      renderRsvpWord();
+      scheduleRsvpTick();
+    });
+    $("rsvpOrpToggle").addEventListener("change", renderRsvpWord);
 
     document.addEventListener("selectionchange", scheduleSelectionActions);
     document.addEventListener("pointerup", scheduleSelectionActions);

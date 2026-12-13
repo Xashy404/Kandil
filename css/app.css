@@ -657,6 +657,205 @@ svg {
   background: var(--surface-2);
 }
 
+body.rsvp-open {
+  overflow: hidden;
+}
+
+.rsvp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--rsvp-backdrop);
+}
+
+.rsvp-dialog {
+  width: min(620px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 18px 54px rgba(0, 0, 0, .35);
+}
+
+.rsvp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rsvp-header h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.rsvp-location {
+  max-width: min(72vw, 460px);
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rsvp-header > div {
+  min-width: 0;
+}
+
+.rsvp-close {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.rsvp-close:hover,
+.rsvp-close:focus-visible {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.rsvp-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-height: clamp(170px, 30vh, 260px);
+  margin: 10px 0 2px;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: clamp(2.7rem, 10vw, 5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: pre;
+}
+
+.rsvp-word-side {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+#rsvpBefore {
+  text-align: right;
+}
+
+#rsvpAfter {
+  text-align: left;
+}
+
+.rsvp-word-focus {
+  color: var(--accent);
+}
+
+.rsvp-overlay.no-orp .rsvp-word-focus {
+  color: var(--fg);
+}
+
+.rsvp-progress {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: .8rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rsvp-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rsvp-control,
+.rsvp-speed-step {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+.rsvp-control:hover,
+.rsvp-speed-step:hover,
+.rsvp-control:focus-visible,
+.rsvp-speed-step:focus-visible {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.rsvp-control.primary {
+  min-width: 106px;
+  border-color: transparent;
+  background: var(--accent-2);
+  color: #fff;
+}
+
+.rsvp-speed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.rsvp-speed label {
+  flex: 0 0 auto;
+}
+
+.rsvp-speed input[type="range"] {
+  min-width: 50px;
+  flex: 1;
+  accent-color: var(--accent-2);
+}
+
+.rsvp-speed-step {
+  width: 40px;
+  padding: 0;
+  font-size: 1.2rem;
+}
+
+.rsvp-speed output {
+  min-width: 72px;
+  color: var(--fg);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rsvp-orp-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.rsvp-orp-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-2);
+}
+
 /* Alt İkili Grid: Hızlı Ayarlar & Hedefler */
 .bottom-grid {
   display: grid;
@@ -1371,6 +1570,42 @@ body.serit #serit {
 
   .selection-actions button {
     padding: 7px;
+  }
+
+  .rsvp-overlay {
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .rsvp-dialog {
+    padding: 17px 14px;
+    border-radius: 16px;
+  }
+
+  .rsvp-stage {
+    min-height: clamp(145px, 28vh, 210px);
+    font-size: clamp(2.3rem, 12vw, 4rem);
+  }
+
+  .rsvp-controls {
+    gap: 6px;
+  }
+
+  .rsvp-control {
+    padding: 8px;
+    font-size: .76rem;
+  }
+
+  .rsvp-control.primary {
+    min-width: 88px;
+  }
+
+  .rsvp-speed {
+    gap: 7px;
+  }
+
+  .rsvp-speed output {
+    min-width: 62px;
+    font-size: .76rem;
   }
 
   .sheet {
