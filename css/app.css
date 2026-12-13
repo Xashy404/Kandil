@@ -1042,8 +1042,9 @@ body.tire.italik .dt {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 12px;
   box-shadow: var(--shadow);
+  overflow: auto;
 }
 
 .pdf-page-head {
@@ -1057,23 +1058,57 @@ body.tire.italik .dt {
   margin-bottom: 10px;
 }
 
-.pdf-page-text {
-  font-family: var(--font);
-  font-size: calc(var(--size) * .92);
-  line-height: var(--lh);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-}
-
-.pdf-page-img {
+.pdf-canvas-wrap {
+  position: relative;
   max-width: 100%;
-  height: auto;
-  display: block;
-  margin: 10px auto;
-  border-radius: 6px;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, .18);
 }
 
-body.koyu.pdf-invert .pdf-page-img {
+.pdf-page-canvas {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: .25;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pdf-text-layer span,
+.pdf-text-layer br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.pdf-text-layer ::selection {
+  background: Highlight;
+}
+
+.pdf-error {
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.rbar button:disabled {
+  cursor: default;
+  opacity: .35;
+}
+
+body.koyu.pdf-invert .pdf-page-canvas {
   filter: invert(.88) hue-rotate(180deg) contrast(.92);
 }
 

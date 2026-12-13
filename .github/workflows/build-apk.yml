@@ -41,9 +41,18 @@ jobs:
           cp index.html www/index.html
           cp css/*.css www/css/
           cp js/*.js www/js/
+          cp -R js/cmaps js/standard_fonts www/js/
+          cp js/PDFJS-LICENSE.txt www/js/
           test -s www/index.html
           test -s www/css/themes.css
           test -s www/css/app.css
+          test -s www/js/pdf.min.js
+          test -s www/js/pdf.worker.min.js
+          test -s www/js/pdf-offline.js
+          test -s www/js/cmaps/78-H.bcmap
+          test -s www/js/cmaps/LICENSE
+          test -s www/js/standard_fonts/FoxitSerif.pfb
+          test -s www/js/standard_fonts/LICENSE_FOXIT
           for asset in js/*.js; do
             test -s "www/$asset"
           done

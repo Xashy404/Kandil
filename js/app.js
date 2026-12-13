@@ -31,6 +31,7 @@
   let loadedChapters = new Set();
   let observer = null;
   let saveTimer = null;
+  let pdfRenderToken = 0;
 
   const $ = (id) => document.getElementById(id);
 
@@ -447,6 +448,9 @@
       pct = settings.flow
         ? Math.round(((curSpineIdx + within) / total) * 100)
         : Math.round(((curSpineIdx + 0.5) / total) * 100);
+    } else if (curBook.format === "pdf") {
+      const total = Math.max(1, curBook.totalPages);
+      pct = Math.round(((curSpineIdx + 1) / total) * 100);
     } else {
       const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       pct = Math.round(Math.max(0, Math.min(1, window.scrollY / docH)) * 100);
@@ -463,12 +467,52 @@
       curBook.meta.lastRead = Date.now();
       curBook.meta.lastPositionLabel =
         curBook.format === "pdf"
-          ? `PDF · %${pct}`
+          ? `PDF · Sayfa ${curSpineIdx + 1}/${curBook.totalPages} · %${pct}`
           : `Bölüm ${curSpineIdx + 1}/${curBook.spine.length} · %${pct}`;
       await S.putBookMeta(curBook.meta);
       books = await S.getAllBooks();
       renderStats();
     }, 300);
+  }
+
+  async function renderPdfPage(pageIndex) {
+    if (!curBook || curBook.format !== "pdf") return;
+    const book = curBook;
+    curSpineIdx = Math.max(0, Math.min(book.totalPages - 1, pageIndex));
+    const pageNumber = curSpineIdx + 1;
+    const renderToken = ++pdfRenderToken;
+    const box = document.createElement("div");
+    box.className = "pdf-page-box";
+    box.id = "pdf-p-" + pageNumber;
+
+    const head = document.createElement("div");
+    head.className = "pdf-page-head";
+    head.innerHTML = `<span>Sayfa ${pageNumber} / ${book.totalPages}</span><span>PDF</span>`;
+    const canvasWrap = document.createElement("div");
+    canvasWrap.className = "pdf-canvas-wrap";
+    box.append(head, canvasWrap);
+    $("pdfView").replaceChildren(box);
+    $("chapT").textContent = `Sayfa ${pageNumber} / ${book.totalPages}`;
+    $("prevB").disabled = pageNumber <= 1;
+    $("nextB").disabled = pageNumber >= book.totalPages;
+    updateProgress();
+
+    try {
+      await P.renderPage(book.pdfDocument, pageNumber, canvasWrap);
+    } catch (error) {
+      if (renderToken !== pdfRenderToken || curBook !== book) return;
+      const errorMessage = document.createElement("p");
+      errorMessage.className = "pdf-error";
+      errorMessage.textContent =
+        error && error.message
+          ? error.message
+          : "Bu PDF sayfası görüntülenemedi. Dosya desteklenmeyen içerik taşıyor olabilir.";
+      canvasWrap.replaceChildren(errorMessage);
+    }
+
+    if (renderToken === pdfRenderToken && curBook === book) {
+      updateProgress();
+    }
   }
 
   async function openBookById(id) {
@@ -479,11 +523,10 @@
       return;
     }
 
-    document.body.classList.add("reading");
-    $("bookT").textContent = meta.title;
-
     if (meta.format === "epub") {
       const parsed = await E.parseEpub(blobRec.buffer, meta.title);
+      document.body.classList.add("reading");
+      $("bookT").textContent = meta.title;
       curBook = {
         meta,
         format: "epub",
@@ -512,45 +555,46 @@
     } else {
       disconnectObserver();
       $("sentinel").hidden = true;
-      const parsedPdf = await P.parsePdf(blobRec.buffer, meta.title);
+      let parsedPdf;
+      try {
+        parsedPdf = await P.openPdf(blobRec.buffer, meta.title);
+      } catch (error) {
+        showToast(error.message);
+        return;
+      }
+
+      document.body.classList.add("reading");
+      $("bookT").textContent = parsedPdf.title;
       curBook = {
         meta,
         format: "pdf",
-        title: meta.title,
-        pages: parsedPdf.pages,
-        toc: parsedPdf.pages.map((p) => ({ label: `Sayfa ${p.pageNum}`, pageNum: p.pageNum }))
+        title: parsedPdf.title,
+        totalPages: parsedPdf.totalPages,
+        pages: Array.from({ length: parsedPdf.totalPages }, (_, index) => ({ pageNum: index + 1 })),
+        pdfDocument: parsedPdf.pdfDocument,
+        loadingTask: parsedPdf.loadingTask
       };
       $("chap").hidden = true;
       $("pdfView").hidden = false;
-      $("chapT").textContent = `${parsedPdf.pages.length} Sayfa`;
-
-      const pdfWrap = $("pdfView");
-      pdfWrap.innerHTML = "";
-      for (const pg of parsedPdf.pages) {
-        const box = document.createElement("div");
-        box.className = "pdf-page-box";
-        box.id = "pdf-p-" + pg.pageNum;
-        let inner = `<div class="pdf-page-head"><span>Sayfa ${pg.pageNum}</span><span>PDF</span></div>`;
-        if (pg.imageUrl) {
-          inner += `<img class="pdf-page-img" src="${pg.imageUrl}" alt="Sayfa ${pg.pageNum}">`;
-        }
-        if (pg.text) {
-          inner += `<div class="pdf-page-text">${escapeHtml(pg.text)}</div>`;
-        }
-        box.innerHTML = inner;
-        pdfWrap.appendChild(box);
-      }
+      const startPage = Math.max(0, Math.min(parsedPdf.totalPages - 1, Number(meta.spineIdx || 0)));
       window.scrollTo(0, 0);
-      updateProgress();
+      await renderPdfPage(startPage);
     }
   }
 
   function closeReader() {
+    const loadingTask = curBook && curBook.loadingTask;
+    pdfRenderToken++;
     disconnectObserver();
     curBook = null;
     document.body.classList.remove("reading", "hide-ui");
     renderLibrary();
     renderStats();
+    if (loadingTask) {
+      loadingTask.destroy().catch((error) => {
+        showToast("PDF kaynağı kapatılamadı: " + error.message);
+      });
+    }
   }
 
   // ---------- Çekmeceler (İçindekiler, Ayarlar, Alıntı) ----------
@@ -590,11 +634,11 @@
         const a = document.createElement("a");
         a.href = "#";
         a.textContent = `Sayfa ${pg.pageNum}`;
+        if (pg.pageNum === curSpineIdx + 1) a.classList.add("cur");
         a.addEventListener("click", (e) => {
           e.preventDefault();
           closeSheets();
-          const target = $("pdf-p-" + pg.pageNum);
-          if (target) target.scrollIntoView({ behavior: "smooth" });
+          renderPdfPage(pg.pageNum - 1);
         });
         tocEl.appendChild(a);
       });
@@ -831,16 +875,20 @@
     $("saveQuoteBtn").addEventListener("click", saveCurrentQuote);
 
     $("prevB").addEventListener("click", async () => {
-      if (!curBook || curBook.format !== "epub") return;
-      if (curSpineIdx > 0) {
+      if (!curBook) return;
+      if (curBook.format === "pdf") {
+        if (curSpineIdx > 0) await renderPdfPage(curSpineIdx - 1);
+      } else if (curSpineIdx > 0) {
         curSpineIdx--;
         await loadNextEpubChapter(false);
       }
     });
 
     $("nextB").addEventListener("click", async () => {
-      if (!curBook || curBook.format !== "epub") return;
-      if (curSpineIdx + 1 < curBook.spine.length) {
+      if (!curBook) return;
+      if (curBook.format === "pdf") {
+        if (curSpineIdx + 1 < curBook.totalPages) await renderPdfPage(curSpineIdx + 1);
+      } else if (curSpineIdx + 1 < curBook.spine.length) {
         await loadNextEpubChapter(false);
       }
     });
